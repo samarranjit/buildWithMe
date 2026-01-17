@@ -1,0 +1,201 @@
+import { Icon } from "@/components/ui/icon";
+import { Heart } from "lucide-react-native";
+import { useMemo, useState } from "react";
+import {
+  FlatList,
+  Image,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+type Builder = {
+  id: string;
+  name: string;
+  handle: string;
+  avatar: string;
+};
+
+type FeedPost = {
+  id: string;
+  user: Builder;
+  body: string;
+  imageLabel: string;
+};
+
+const builders: Builder[] = [
+  {
+    id: "samar",
+    name: "Samar Ranjit",
+    handle: "@buildwithme",
+    avatar: "https://i.pravatar.cc/120?img=66",
+  },
+  {
+    id: "aria",
+    name: "Aria Chen",
+    handle: "@aria.codes",
+    avatar: "https://i.pravatar.cc/120?img=47",
+  },
+  {
+    id: "luca",
+    name: "Luca Ramirez",
+    handle: "@studio-luca",
+    avatar: "https://i.pravatar.cc/120?img=36",
+  },
+  {
+    id: "nina",
+    name: "Nina D'Souza",
+    handle: "@productnina",
+    avatar: "https://i.pravatar.cc/120?img=22",
+  },
+];
+
+const posts: FeedPost[] = [
+  {
+    id: "1",
+    user: builders[0],
+    body: "Day 12/30: shipped the challenge detail surface and hooked up portals for the join dialog.",
+    imageLabel: "👩🏻‍💻  Streak dashboard",
+  },
+  {
+    id: "2",
+    user: builders[1],
+    body: "Sketching a lighter palette for the feed so screenshots pop without fighting the UI chrome.",
+    imageLabel: "🎨  Palette study",
+  },
+  {
+    id: "3",
+    user: builders[2],
+    body: "Testing an auto-caption workflow for daily build logs. Target: under 90 seconds from record to post.",
+    imageLabel: "🎥  Loom mock",
+  },
+];
+
+export default function FeedScreen() {
+  const [query, setQuery] = useState("");
+  const [likedPosts, setLikedPosts] = useState<Record<string, boolean>>({});
+  const filteredBuilders = useMemo(() => {
+    if (!query.trim()) {
+      return builders;
+    }
+    return builders.filter((builder) =>
+      builder.name.toLowerCase().includes(query.toLowerCase()),
+    );
+  }, [query]);
+
+  const toggleLike = (postId: string) => {
+    setLikedPosts((prev) => ({ ...prev, [postId]: !prev[postId] }));
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-[#f5f7fb]">
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: 32 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View className="gap-6 px-5 pt-6">
+          <View className="gap-2">
+            <Text className="text-xs font-semibold uppercase tracking-[0.3em] text-[#2563eb]">
+              Build log
+            </Text>
+            <Text className="text-3xl font-bold text-[#0f172a]">
+              What everyone shipped
+            </Text>
+          </View>
+
+          <View className="rounded-2xl border border-[#e4e7ec] bg-white p-4 shadow-sm shadow-black/5">
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search builders or posts"
+              placeholderTextColor="#98a2b3"
+              className="text-base text-[#0f172a]"
+            />
+          </View>
+
+          <FlatList
+            data={filteredBuilders}
+            keyExtractor={(item) => item.id}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 14 }}
+            renderItem={({ item }) => (
+              <View className="items-center">
+                <View className="h-16 w-16 items-center justify-center rounded-2xl border border-white/60 bg-white shadow-sm shadow-black/5">
+                  <Image
+                    source={{ uri: item.avatar }}
+                    className="h-14 w-14 rounded-2xl"
+                  />
+                </View>
+                <Text className="mt-2 text-xs font-semibold text-[#475467]">
+                  {item.name.split(" ")[0]}
+                </Text>
+              </View>
+            )}
+          />
+
+          <View className="gap-4">
+            {posts.map((post) => {
+              const isLiked = likedPosts[post.id];
+              return (
+                <View
+                  key={post.id}
+                  className="rounded-3xl border border-white/80 bg-white p-5 shadow-sm shadow-black/5"
+                >
+                  <View className="flex-row items-center gap-3">
+                    <Image
+                      source={{ uri: post.user.avatar }}
+                      className="h-12 w-12 rounded-2xl"
+                    />
+                    <View>
+                      <Text className="text-base font-semibold text-[#0f172a]">
+                        {post.user.name}
+                      </Text>
+                      <Text className="text-sm text-[#475467]">
+                        {post.user.handle}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text className="mt-4 text-[15px] leading-6 text-[#1d2939]">
+                    {post.body}
+                  </Text>
+
+                  <View className="mt-4 h-44 items-center justify-center rounded-2xl border border-dashed border-[#c7d7fb] bg-[#eff4ff]">
+                    <Text className="text-sm font-semibold text-[#2563eb]">
+                      {post.imageLabel}
+                    </Text>
+                  </View>
+
+                  <Pressable
+                    onPress={() => toggleLike(post.id)}
+                    className="mt-3 flex-row items-center gap-2"
+                  >
+                    <Icon
+                      as={Heart}
+                      size={16}
+                      className={isLiked ? "text-[#ef476f]" : "text-[#475467]"}
+                    />
+                    <Text
+                      className={
+                        isLiked
+                          ? "text-sm font-semibold text-[#ef476f]"
+                          : "text-sm font-semibold text-[#475467]"
+                      }
+                    >
+                      {isLiked ? "Liked" : "Like"}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

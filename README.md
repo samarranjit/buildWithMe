@@ -25,6 +25,30 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Firebase setup
+
+The project ships with Firebase initialized in `lib/firebase.ts`. To connect your project:
+
+1. Create a Firebase project from the [Firebase console](https://console.firebase.google.com/) and add a Web app.
+2. Copy the config values into a new `.env` file based on `.env.example` and ensure each key uses the `EXPO_PUBLIC_` prefix (these are required at runtime in Expo).
+3. Restart the dev server (`npx expo start --clear`) so Metro picks up the updated environment.
+
+You can now import `auth`, `db`, or `storage` from `@/lib/firebase` anywhere in the app.
+
+### Google Sign-In
+
+To enable the "Continue with Google" button on the `/auth` screen:
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create OAuth client IDs for **Expo (web)**, **iOS**, **Android**, and **Web**.
+2. Copy the client IDs into your `.env` file using the following keys:
+   - `EXPO_PUBLIC_GOOGLE_EXPO_CLIENT_ID`
+   - `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`
+   - `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`
+   - `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`
+3. Restart Expo so Metro picks up the new environment variables (`npx expo start --clear`).
+
+With the IDs in place, Firebase will exchange Google's ID token for a session automatically after the OAuth flow completes.
+
 ## Get a fresh project
 
 When you're ready, run:
