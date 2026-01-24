@@ -1,27 +1,27 @@
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { useChallengeById } from "@/hooks/useChallenges";
+import { seeIfMember, useChallengeById } from "@/hooks/useChallenges";
+import { useAuth } from "@/providers/AuthProvider";
 import { useLocalSearchParams } from "expo-router";
 import {
-    CalendarDays,
-    CheckCircle2,
-    Clock,
-    Flame,
-    LucideIcon,
-    MapPin,
-    Sparkles,
-    Users,
+  CalendarDays,
+  Clock,
+  Flame,
+  LucideIcon,
+  MapPin,
+  Sparkles,
+  Users,
 } from "lucide-react-native";
-import { ReactNode } from "react";
+import React, { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "../../components/ui/button";
@@ -105,10 +105,107 @@ const unlocks = [
   "Showcase slot in the BuildWithMe feed",
 ];
 
+type JoinButtonProps = {
+  isMember: boolean;
+  loading: boolean;
+};
+
+// function JoinButton({ isMember, loading }: JoinButtonProps) {
+//   if (loading) {
+//     return (
+//       <View className="rounded-3xl border border-white/70 bg-white/80 p-5">
+//         <Text className="text-sm text-slate-500">Checking membership...</Text>
+//       </View>
+//     );
+//   }
+
+//   return (
+//     <View className="gap-4 rounded-3xl border border-white/80 bg-white p-5 shadow-sm shadow-black/5">
+//       {!isMember ? (
+//         <View>
+//           <Text className="text-lg font-semibold text-slate-900">
+//             Join to participate
+//           </Text>
+//           <Text className="mt-1 text-sm text-slate-600">
+//             Become a member to share your progress and connect with other
+//             builders.
+//           </Text>
+//           <Dialog>
+//             <DialogTrigger asChild>
+//               <Button className="mt-4 h-12 rounded-2xl bg-[#2563eb]">
+//                 <Text className="text-base font-semibold text-white">
+//                   Join the challenge
+//                 </Text>
+//               </Button>
+//             </DialogTrigger>
+//             <DialogContent className="gap-5 bg-white">
+//               <DialogHeader>
+//                 <DialogTitle className="text-left text-2xl font-semibold text-slate-900">
+//                   Send a public commitment
+//                 </DialogTitle>
+//                 <DialogDescription className="text-left text-slate-600">
+//                   We will create your first entry and notify the host community
+//                   so they can welcome you in.
+//                 </DialogDescription>
+//               </DialogHeader>
+//               <DialogFooter className="gap-3">
+//                 <Button
+//                   variant="secondary"
+//                   className="h-11 rounded-2xl bg-slate-100"
+//                 >
+//                   <Text className="text-sm font-semibold text-slate-700">
+//                     Maybe later
+//                   </Text>
+//                 </Button>
+//                 <Button className="h-11 flex-1 rounded-2xl bg-[#2563eb]">
+//                   <Text className="text-sm font-semibold text-white">
+//                     Share pledge
+//                   </Text>
+//                 </Button>
+//               </DialogFooter>
+//             </DialogContent>
+//           </Dialog>
+//         </View>
+//       ) : (
+//         <View>
+//           <Text className="text-lg font-semibold text-slate-900">
+//             Share your progress
+//           </Text>
+//           <View className="mt-4 gap-3 rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
+//             <View className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+//               <Text className="text-xs uppercase tracking-[0.3em] text-slate-500">
+//                 What's on your mind?
+//               </Text>
+//             </View>
+//             <View className="flex-row gap-2">
+//               <View className="flex-1 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white py-3">
+//                 <Text className="text-xs font-semibold text-slate-600">
+//                   + Add image
+//                 </Text>
+//               </View>
+//             </View>
+//             <Button className="h-11 rounded-2xl bg-[#2563eb]">
+//               <Text className="text-sm font-semibold text-white">
+//                 Publish post
+//               </Text>
+//             </Button>
+//           </View>
+//         </View>
+//       )}
+//     </View>
+//   );
+// }
+
 export default function ChallengeScreen() {
+  const { user, initializing } = useAuth();
+  // console.log("Current user:", user?.uid);
   const { id: challengeId } = useLocalSearchParams<{ id?: string }>();
   //   console.log("Challenge ID from params:", challengeId);
   const { challenge, loading, error } = useChallengeById(challengeId || "");
+  const { checkMembership, membershipLoading, membershipError } = seeIfMember(
+    challengeId || "",
+    user?.uid || "",
+  );
 
   return (
     <SafeAreaView className="flex-1 bg-[#f5f7fb]">
@@ -128,12 +225,41 @@ export default function ChallengeScreen() {
                 {challenge.title}
               </Text>
               <Text className="mt-2 text-base leading-6 text-slate-200">
-                {challengeDetails.subtitle}
+                {challenge?.tagline}
               </Text>
               <View className="mt-6 flex-row flex-wrap gap-3">
                 <Pill icon={MapPin} label={challenge.region} />
-                <Pill icon={CalendarDays} label={challengeDetails.window} />
+                <Pill
+                  icon={CalendarDays}
+                  label={new Date(
+                    challenge?.startDate || "",
+                  ).toLocaleDateString("en-US", {
+                    year: "numeric",
+                    month: "numeric",
+                    day: "numeric",
+                    timeZone: "UTC",
+                  })}
+                />
                 <Pill icon={Clock} label={challengeDetails.cadence} />
+              </View>
+
+              {/* <JoinButton
+                isMember={checkMembership}
+                loading={membershipLoading}
+              /> */}
+
+              <View>
+                {!initializing &&
+                  !membershipLoading &&
+                  (checkMembership ? (
+                    <View>
+                      <Text>You are a member</Text>
+                    </View>
+                  ) : (
+                    <View>
+                      <Text>You are not a member</Text>
+                    </View>
+                  ))}
               </View>
 
               <View className="mt-6 rounded-2xl bg-white/10 p-4">
@@ -141,7 +267,7 @@ export default function ChallengeScreen() {
                   Hosted by
                 </Text>
                 <Text className="mt-2 text-lg font-semibold text-white">
-                  {challengeDetails.host}
+                  {challenge?.host ?? challengeDetails.host}
                 </Text>
               </View>
             </View>
@@ -210,7 +336,7 @@ export default function ChallengeScreen() {
               </View>
             </SectionCard>
 
-            <SectionCard title="Milestone runway" badge="Week-by-week">
+            {/* <SectionCard title="Milestone runway" badge="Week-by-week">
               <View className="gap-4">
                 {milestones.map((milestone, index) => (
                   <View key={milestone.title} className="flex-row gap-3">
@@ -237,7 +363,7 @@ export default function ChallengeScreen() {
                   </View>
                 ))}
               </View>
-            </SectionCard>
+            </SectionCard> */}
 
             <SectionCard title="What you unlock" badge="Member perks">
               <View className="gap-3">

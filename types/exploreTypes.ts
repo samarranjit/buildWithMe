@@ -12,5 +12,15 @@ type ChallengeResult = {
   tags: string[];
   coverColor: string;
   accent: string;
+  Members?: string[];
+  checkIns?: string[];
+  createdAt?: Date;
+  description?: string;
+  durationDays?: number;
+  maxParticipants?: number;
+  place?: string;
+  ritualSteps?: string[];
+  startDate?: string;
+  tagline?: string;
 };
 export type { ChallengeResult };

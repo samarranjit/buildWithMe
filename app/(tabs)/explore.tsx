@@ -6,7 +6,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { useChallenges } from "@/hooks/useChallenges";
+import { useChallengeById, useChallenges } from "@/hooks/useChallenges";
+import { useAuth } from "@/providers/AuthProvider";
 import { ChallengeResult } from "@/types/exploreTypes";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
@@ -101,6 +102,14 @@ export default function ExploreScreen() {
     return sorted;
   }, [challenges, searchQuery, selectedCategory, selectedSort]);
 
+  function handleJoin(challengeId: string) {
+    // For now, just show a dialog. In a real app, you'd handle joining logic here.
+    console.log(`Joined challenge with ID: ${challengeId}`);
+    const { user } = useAuth();
+
+    const ChallengeInfo: any = useChallengeById(challengeId);
+    console.log(ChallengeInfo);
+  }
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -265,7 +274,10 @@ export default function ExploreScreen() {
                     {/* <Pressable style={styles.joinButton}> */}
                     {/* <Button> */}
                     {/* Join */}
-                    <Text className="bg-[#3b82f6] px-4 py-2 rounded text-white">
+                    <Text
+                      className="bg-[#3b82f6] px-4 py-2 rounded text-white"
+                      onPress={() => handleJoin(challenge.id)}
+                    >
                       Join
                     </Text>
                     {/* </Button> */}

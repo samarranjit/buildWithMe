@@ -59,3 +59,37 @@ export function useChallengeById(challengeId: string) {
 
   return { challenge, loading, error };
 }
+
+export function seeIfMember(challengeId: string, userId: string) {
+  const [loading, setLoading] = useState(true);
+  const [isMember, setIsMember] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!challengeId || !userId) return;
+
+    const checkMembership = async () => {
+      try {
+        const snap = await getDoc(doc(db, "Challenges", challengeId));
+        if (snap.exists()) {
+          const data = snap.data();
+          const members: string[] = data.Members || [];
+          setIsMember(members.includes(userId));
+        } else {
+          setIsMember(false);
+        }
+      } catch (err: any) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    checkMembership();
+  }, [challengeId, userId]);
+
+  return {
+    checkMembership: isMember,
+    membershipLoading: loading,
+    membershipError: error,
+  };
+}
