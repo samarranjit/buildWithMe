@@ -97,8 +97,10 @@ type UserChallengeCardProps = {
   meta?: UserChallengeMeta;
 };
 
-function UserChallengeCard({ challengeId, meta }: UserChallengeCardProps) {
+function UserChallengeCard({ challengeId }: UserChallengeCardProps) {
+  // console.log("Rendering UserChallengeCard for:", challengeId);
   const { challenge, loading, error } = useChallengeById(challengeId);
+  // console.log("Challenge data:", challenge);
 
   if (loading) {
     return (
@@ -135,23 +137,24 @@ function UserChallengeCard({ challengeId, meta }: UserChallengeCardProps) {
     );
   }
 
-  const accentColor = challenge.accent || meta?.accent || ACCENT_COLOR;
-  const coverColor = challenge.coverColor || meta?.coverColor || "#f8fafc";
-  const cadenceLabel =
-    meta?.cadence ||
-    (challenge.tags?.[0]
-      ? `${challenge.tags[0]} ritual`
-      : challenge.category || "Daily ritual");
+  const accentColor = challenge.accent || ACCENT_COLOR;
+  const coverColor = challenge.coverColor || "#f8fafc";
+  const cadenceLabel = challenge.tags?.[0]
+    ? `${challenge.tags[0]} ritual`
+    : challenge.category || "Daily ritual";
+  challenge.tags?.[0]
+    ? `${challenge.tags[0]} ritual`
+    : challenge.category || "Daily ritual";
   const progressLabel =
-    meta?.progress ||
-    (typeof challenge.daysRemaining === "number"
+    typeof challenge.daysRemaining === "number"
       ? `${challenge.daysRemaining} days remaining`
-      : `Hosted by ${challenge.host}`);
+      : `Hosted by ${challenge.host}`;
   const teammateCount =
-    meta?.teammates ??
-    (typeof challenge.participants === "number"
+    typeof challenge.participants === "number"
       ? challenge.participants
-      : undefined);
+      : undefined;
+
+  // console.log("Challenges ");
 
   return (
     <View
@@ -197,6 +200,7 @@ function UserChallengeCard({ challengeId, meta }: UserChallengeCardProps) {
 export default function ProfileScreen() {
   const { user } = useAuth();
   const { data, loading, error } = useUserAdditionalInfo(user?.uid || "");
+  // console.log("User additional info data:", data);
   const badgeIds = Array.isArray(data?.badge) ? (data?.badge as string[]) : [];
   // console.log("badgeIds:", badgeIds);
   const { badges: badgeDetails, loading: badgesLoading } = useBadges(badgeIds);
@@ -228,10 +232,15 @@ export default function ProfileScreen() {
     { label: "Badges won", value: String(badgeIds.length || 0) },
   ];
 
-  const userChallengeEntries = useMemo<[string, UserChallengeMeta][]>(
-    () => Object.entries((data?.Challenges ?? {}) as UserChallengeMap),
-    [data?.Challenges],
-  );
+  // console.log("data?.Challenges:", data?.Challenges);
+
+  // const userChallengeEntries = useMemo<[string, UserChallengeMeta][]>(
+  //   () => Object.entries((data?.Challenges ?? {}) as UserChallengeMap),
+  //   [data?.Challenges],
+  // );
+
+  const userChallengeEntries = data?.Challenges || [];
+  // console.log("userChallengeEntries:", userChallengeEntries);
 
   const handleSignOut = async () => {
     try {
@@ -379,13 +388,16 @@ export default function ProfileScreen() {
                 </Text>
               </View>
             ) : (
-              userChallengeEntries.map(([challengeId, meta]) => (
-                <UserChallengeCard
-                  key={challengeId}
-                  challengeId={challengeId}
-                  meta={meta}
-                />
-              ))
+              userChallengeEntries.map((challengeId) => {
+                // console.log("Challenges ", challengeId);
+                return (
+                  <UserChallengeCard
+                    key={challengeId}
+                    challengeId={challengeId}
+                    // meta={meta}
+                  />
+                );
+              })
             )}
           </View>
 

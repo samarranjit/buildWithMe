@@ -6,7 +6,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { useChallengeById, useChallenges } from "@/hooks/useChallenges";
+import {
+  useChallengeById,
+  useChallenges,
+  useJoinChallenge,
+} from "@/hooks/useChallenges";
 import { useAuth } from "@/providers/AuthProvider";
 import { ChallengeResult } from "@/types/exploreTypes";
 import { router } from "expo-router";
@@ -66,10 +70,14 @@ const sortOptions: SortOption[] = [
 const challengeResults: ChallengeResult[] = [];
 
 export default function ExploreScreen() {
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(categories[0].id);
   const [selectedSort, setSelectedSort] = useState(sortOptions[0].id);
   const { challenges, loading, error } = useChallenges();
+  const [selectedChallengeId, setSelectedChallengeId] = useState<string | null>(
+    null,
+  );
   const visibleChallenges = useMemo(() => {
     let filtered = challenges;
 
@@ -102,13 +110,25 @@ export default function ExploreScreen() {
     return sorted;
   }, [challenges, searchQuery, selectedCategory, selectedSort]);
 
-  function handleJoin(challengeId: string) {
-    // For now, just show a dialog. In a real app, you'd handle joining logic here.
-    console.log(`Joined challenge with ID: ${challengeId}`);
-    const { user } = useAuth();
+  const {
+    challenge: selectedChallenge,
+    loading: selectedLoading,
+    error: selectedError,
+  } = useChallengeById(selectedChallengeId || "");
 
-    const ChallengeInfo: any = useChallengeById(challengeId);
-    console.log(ChallengeInfo);
+  const { addMemberToChallenge, joining, joinError, joinSuccess } =
+    useJoinChallenge(); // ✅ hook called at top-level
+
+  async function handleJoin(challengeId: string) {
+    try {
+      await addMemberToChallenge({
+        challengeId,
+        memberId: user?.uid, // or whatever your member id is
+      });
+      console.log("Joined!");
+    } catch (e) {
+      console.log("Join failed", e);
+    }
   }
   return (
     <SafeAreaView style={styles.safeArea}>
