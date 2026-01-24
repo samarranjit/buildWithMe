@@ -10,8 +10,7 @@ import {
 } from "@react-navigation/native";
 import { PortalHost } from "@rn-primitives/portal";
 import { Stack, useRouter, useSegments } from "expo-router";
-import type { User } from "firebase/auth";
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { ActivityIndicator, StatusBar, View } from "react-native";
 
 export const unstable_settings = {
@@ -28,28 +27,13 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { user, initializing } = useAuth();
-
-  if (initializing) {
-    return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator />
-      </View>
-    );
-  }
-
-  return <NavigatorContent user={user} />;
-}
-
-type NavigatorContentProps = {
-  user: User | null;
-};
-
-function NavigatorContent({ user }: NavigatorContentProps) {
   const colorScheme = useColorScheme();
   const router = useRouter();
   const segments = useSegments();
 
   useEffect(() => {
+    if (initializing) return;
+
     const firstSegment = segments[0] ?? "";
     const inAuthFlow = firstSegment === "login" || firstSegment === "signup";
 
@@ -58,7 +42,7 @@ function NavigatorContent({ user }: NavigatorContentProps) {
     } else if (user && inAuthFlow) {
       router.replace("/(tabs)");
     }
-  }, [segments, user, router]);
+  }, [segments, user, router, initializing]);
 
   return (
     <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
@@ -71,6 +55,23 @@ function NavigatorContent({ user }: NavigatorContentProps) {
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="signup" options={{ headerShown: false }} />
       </Stack>
+
+      {initializing && (
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "white",
+          }}
+        >
+          <ActivityIndicator />
+        </View>
+      )}
 
       <StatusBar barStyle="default" />
       <PortalHost />

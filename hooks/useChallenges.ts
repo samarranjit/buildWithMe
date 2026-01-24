@@ -35,21 +35,24 @@ export function useChallengeById(challengeId: string) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!challengeId) return;
+    // If no challengeId, set loading to false and return
+    if (!challengeId) {
+      setLoading(false);
+      setChallenge(null);
+      return;
+    }
+
+    setLoading(true); // Reset loading when challengeId changes
 
     const load = async () => {
       try {
-        // console.log("Fetching challenge with ID:", challengeId);
         const snap = await getDoc(doc(db, "Challenges", challengeId));
         setChallenge(
           snap.exists() ? { id: snap.id, ...(snap.data() as any) } : null,
         );
-        // console.log("Fetched challenge:", snap.data());
       } catch (err: any) {
         setError(err.message);
-        // console.error("Error fetching challenge:", err);
       } finally {
-        // console.log(challenge);
         setLoading(false);
       }
     };
@@ -64,8 +67,16 @@ export function seeIfMember(challengeId: string, userId: string) {
   const [loading, setLoading] = useState(true);
   const [isMember, setIsMember] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
   useEffect(() => {
-    if (!challengeId || !userId) return;
+    // If no challengeId or userId, set loading to false and return
+    if (!challengeId || !userId) {
+      setLoading(false);
+      setIsMember(false);
+      return;
+    }
+
+    setLoading(true); // Reset loading when params change
 
     const checkMembership = async () => {
       try {
