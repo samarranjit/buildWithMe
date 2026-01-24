@@ -115,7 +115,7 @@ export default function ChallengeScreen() {
         const imageUrl = await uploadProgressImage(
           user.uid,
           tempId,
-          selectedImage
+          selectedImage,
         );
         mediaUrls = [imageUrl];
       }
@@ -158,7 +158,7 @@ export default function ChallengeScreen() {
         console.error("Failed to toggle like:", err);
       }
     },
-    [user?.uid]
+    [user?.uid],
   );
 
   const ritualSteps = useMemo(() => {
@@ -677,9 +677,7 @@ function UpdateCard({ update, isLiked, onToggleLike }: UpdateCardProps) {
     <View className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
       <View className="flex-row items-center gap-3">
         <View className="h-10 w-10 items-center justify-center rounded-full bg-[#eff4ff]">
-          <Text className="text-sm">
-            {update.userSnapshot.badge ?? "👤"}
-          </Text>
+          <Text className="text-sm">{"👤"}</Text>
         </View>
         <View className="flex-1">
           <Text className="text-sm font-semibold text-slate-900">

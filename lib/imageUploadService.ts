@@ -11,7 +11,7 @@ import { storage } from "./firebase";
 export async function uploadProgressImage(
   userId: string,
   updateId: string,
-  imageUri: string
+  imageUri: string,
 ): Promise<string> {
   // Convert URI to blob
   const response = await fetch(imageUri);
@@ -21,7 +21,7 @@ export async function uploadProgressImage(
   const filename = `${Date.now()}.jpg`;
   const storageRef = ref(
     storage,
-    `progress-images/${userId}/${updateId}/${filename}`
+    `progress-images/${userId}/${updateId}/${filename}`,
   );
 
   // Upload the blob
@@ -41,10 +41,10 @@ export async function uploadProgressImage(
 export async function uploadProgressImages(
   userId: string,
   updateId: string,
-  imageUris: string[]
+  imageUris: string[],
 ): Promise<string[]> {
   const uploadPromises = imageUris.map((uri, index) =>
-    uploadProgressImage(userId, `${updateId}-${index}`, uri)
+    uploadProgressImage(userId, `${updateId}-${index}`, uri),
   );
 
   return Promise.all(uploadPromises);
