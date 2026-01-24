@@ -13,6 +13,7 @@ import {
     Chrome,
     Lock,
     Mail,
+    MapPin,
     User,
     type LucideIcon,
 } from "lucide-react-native";
@@ -32,6 +33,7 @@ export default function Signup() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [birthday, setBirthday] = useState("");
+  const [location, setLocation] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
@@ -54,6 +56,7 @@ export default function Signup() {
     const trimmedUsername = username.trim();
     const trimmedEmail = email.trim();
     const trimmedBirthday = birthday.trim();
+    const trimmedLocation = location.trim();
 
     if (
       !trimmedFirst ||
@@ -62,7 +65,8 @@ export default function Signup() {
       !trimmedEmail ||
       !password.trim() ||
       !confirmPassword.trim() ||
-      !trimmedBirthday
+      !trimmedBirthday ||
+      !trimmedLocation
     ) {
       showError("Please complete every field before continuing.");
       return;
@@ -106,13 +110,16 @@ export default function Signup() {
         firstName: trimmedFirst,
         lastName: trimmedLast,
         birthday: trimmedBirthday,
-        badge: "Rookie",
-        tag: "new",
+        badges: [],
+        tag: trimmedLocation,
+        location: trimmedLocation,
         streak: 0,
+        focusScore: 0,
         username: trimmedUsername,
         joinedDate,
         joinedTime,
         joinedAt: serverTimestamp(),
+        Challenges: [],
       });
       showSuccess(`Welcome aboard, ${trimmedFirst}!`);
       await new Promise((resolve) => setTimeout(resolve, 700));
@@ -185,6 +192,13 @@ export default function Signup() {
               autoCapitalize="none"
               value={username}
               onChangeText={setUsername}
+            />
+            <FormField
+              icon={MapPin}
+              placeholder="Where do you build from?"
+              autoCapitalize="words"
+              value={location}
+              onChangeText={setLocation}
             />
             <FormField
               icon={Lock}

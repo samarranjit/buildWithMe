@@ -173,8 +173,8 @@ export default function ChallengeScreen() {
   }, [challenge?.ritualSteps]);
 
   const perks = useMemo(() => {
-    return challenge?.tags?.length ? challenge.tags : FALLBACK_PERKS;
-  }, [challenge?.tags]);
+    return challenge?.perks?.length ? challenge.perks : FALLBACK_PERKS;
+  }, [challenge?.perks]);
 
   if (isLoading) {
     return <LoadingState />;
@@ -208,6 +208,7 @@ export default function ChallengeScreen() {
           <StatsGrid
             participants={challenge.participants ?? 0}
             durationDays={challenge.durationDays ?? 0}
+            focusMinutes={challenge.dailyFocusMinutes ?? 23}
           />
 
           <RitualList rituals={ritualSteps} />
@@ -442,9 +443,14 @@ function MetaPill({ icon, label }: MetaPillProps) {
 type StatsGridProps = {
   participants: number;
   durationDays: number;
+  focusMinutes: number;
 };
 
-function StatsGrid({ participants, durationDays }: StatsGridProps) {
+function StatsGrid({
+  participants,
+  durationDays,
+  focusMinutes,
+}: StatsGridProps) {
   const formattedParticipants = new Intl.NumberFormat("en-US").format(
     participants || 0,
   );
@@ -480,7 +486,7 @@ function StatsGrid({ participants, durationDays }: StatsGridProps) {
           <StatCard
             icon={Clock}
             label="Daily focus"
-            value="23 min"
+            value={`${focusMinutes} min`}
             tone="text-emerald-500"
           />
           <StatCard

@@ -50,18 +50,6 @@ const quickLinks: QuickLink[] = [
   { id: "account", label: "Account & billing", helper: "Connected apps" },
 ];
 
-type UserChallengeMeta = {
-  cadence?: string;
-  progress?: string;
-  teammates?: number;
-  coverColor?: string;
-  accent?: string;
-  joinedAt?: string;
-  status?: string;
-};
-
-type UserChallengeMap = Record<string, UserChallengeMeta>;
-
 type SectionHeaderProps = {
   title: string;
   actionLabel?: string;
@@ -94,7 +82,6 @@ function SectionHeader({
 
 type UserChallengeCardProps = {
   challengeId: string;
-  meta?: UserChallengeMeta;
 };
 
 function UserChallengeCard({ challengeId }: UserChallengeCardProps) {
@@ -200,9 +187,7 @@ function UserChallengeCard({ challengeId }: UserChallengeCardProps) {
 export default function ProfileScreen() {
   const { user } = useAuth();
   const { data, loading, error } = useUserAdditionalInfo(user?.uid || "");
-  // console.log("User additional info data:", data);
-  const badgeIds = Array.isArray(data?.badge) ? (data?.badge as string[]) : [];
-  // console.log("badgeIds:", badgeIds);
+  const badgeIds = data?.badges ?? [];
   const { badges: badgeDetails, loading: badgesLoading } = useBadges(badgeIds);
 
   const displayName = useMemo(() => {
@@ -224,12 +209,12 @@ export default function ProfileScreen() {
     return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
   }, [displayName, user?.email]);
 
-  const locationLabel = data?.tag || "Kathmandu, Nepal";
+  const locationLabel = data?.tag || "Remote builder";
 
   const statBlocks = [
-    { label: "Day streak", value: String(data?.streak ?? "...") },
-    { label: "Focus score", value: String(data?.focusScore ?? "...") },
-    { label: "Badges won", value: String(badgeIds.length || 0) },
+    { label: "Day streak", value: String(data?.streak ?? 0) },
+    { label: "Focus score", value: String(data?.focusScore ?? 0) },
+    { label: "Badges won", value: String(badgeIds.length) },
   ];
 
   // console.log("data?.Challenges:", data?.Challenges);
@@ -239,7 +224,7 @@ export default function ProfileScreen() {
   //   [data?.Challenges],
   // );
 
-  const userChallengeEntries = data?.Challenges || [];
+  const userChallengeEntries = data?.Challenges ?? [];
   // console.log("userChallengeEntries:", userChallengeEntries);
 
   const handleSignOut = async () => {
@@ -378,7 +363,7 @@ export default function ProfileScreen() {
 
           <SectionHeader title="Ongoing challenges" actionLabel="Manage" />
           <View className="gap-4">
-            {userChallengeEntries.length === 0 ? (
+            {(userChallengeEntries?.length ?? 0) === 0 ? (
               <View className="rounded-3xl border border-dashed border-[#dbeafe] bg-white/70 p-5">
                 <Text className="text-base font-semibold text-[#0f172a]">
                   No active challenges yet
@@ -388,16 +373,12 @@ export default function ProfileScreen() {
                 </Text>
               </View>
             ) : (
-              userChallengeEntries.map((challengeId) => {
-                // console.log("Challenges ", challengeId);
-                return (
-                  <UserChallengeCard
-                    key={challengeId}
-                    challengeId={challengeId}
-                    // meta={meta}
-                  />
-                );
-              })
+              userChallengeEntries.map((challengeId) => (
+                <UserChallengeCard
+                  key={challengeId}
+                  challengeId={challengeId}
+                />
+              ))
             )}
           </View>
 

@@ -13,13 +13,17 @@ type ChallengeFormState = {
   title: string;
   tagline: string;
   category: string;
+  region: string;
   durationDays: string;
   startDate: string;
   maxParticipants: string;
   tags: string;
+  perks: string;
   description: string;
   coverColor: string;
   accent: string;
+  heroImageUrl: string;
+  dailyFocusMinutes: string;
   ritualSteps: string[];
 };
 
@@ -29,13 +33,17 @@ const buildInitialFormState = (): ChallengeFormState => ({
   title: "",
   tagline: "",
   category: "",
+  region: "Remote",
   durationDays: "30",
   startDate: "",
   maxParticipants: "100",
   tags: "Build in public, Accountability",
+  perks: "Private templates, Weekly office hours",
   description: "",
   coverColor: "#e0f2ff",
   accent: "#2563eb",
+  heroImageUrl: "",
+  dailyFocusMinutes: "25",
   ritualSteps: [""],
 });
 
@@ -95,6 +103,7 @@ export default function CreateChallenge() {
       "title",
       "tagline",
       "category",
+      "region",
       "durationDays",
       "startDate",
       "description",
@@ -119,6 +128,10 @@ export default function CreateChallenge() {
       return "Max participants must be a number.";
     }
 
+    if (Number.isNaN(Number(form.dailyFocusMinutes))) {
+      return "Daily focus minutes must be a number.";
+    }
+
     const hasRitualStep = form.ritualSteps.some(
       (step) => step.trim().length > 0,
     );
@@ -128,6 +141,12 @@ export default function CreateChallenge() {
 
     return null;
   };
+
+  const parseListInput = (value: string) =>
+    value
+      .split(/[\n,]/)
+      .map((entry) => entry.trim())
+      .filter(Boolean);
 
   const handleSubmit = async () => {
     const validationError = validate();
@@ -140,31 +159,40 @@ export default function CreateChallenge() {
     setFeedback(null);
 
     try {
-      const tags = form.tags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean);
+      const tags = parseListInput(form.tags);
+      const perks = parseListInput(form.perks);
       const ritualSteps = form.ritualSteps
         .map((step) => step.trim())
         .filter((step) => step.length > 0);
+      const dailyFocusMinutes = Number(form.dailyFocusMinutes) || 25;
+      const durationDays = Number(form.durationDays);
+      const maxParticipants = Number(form.maxParticipants) || 100;
+      const hostHandle = user?.displayName
+        ? `@${user.displayName}`
+        : (user?.email ?? "@anonymous");
 
       const payload = {
         title: form.title.trim(),
         tagline: form.tagline.trim(),
         category: form.category.trim(),
-        durationDays: Number(form.durationDays),
+        durationDays,
         startDate: form.startDate.trim(),
-        maxParticipants: Number(form.maxParticipants),
+        maxParticipants,
+        region: form.region.trim(),
         description: form.description.trim(),
         tags,
+        perks,
         coverColor: form.coverColor.trim() || "#ffffff",
         accent: form.accent.trim() || "#2563eb",
+        heroImageUrl: form.heroImageUrl.trim() || null,
         ritualSteps,
-        host: user?.displayName
-          ? `@${user.displayName}`
-          : (user?.email ?? "@anonymous"),
+        host: hostHandle,
         participants: 1,
+        Members: user?.uid ? [user.uid] : [],
+        dailyFocusMinutes,
         createdAt: serverTimestamp(),
+        trendScore: 0,
+        streakHighlight: `${hostHandle} is live for ${durationDays} days`,
       };
 
       await addDoc(collection(db, "Challenges"), payload);
@@ -219,6 +247,12 @@ export default function CreateChallenge() {
               value={form.tagline}
               onChangeText={handleChange("tagline")}
             />
+            <FormField
+              label="Region / City"
+              placeholder="Eg. Remote, San Francisco, Global"
+              value={form.region}
+              onChangeText={handleChange("region")}
+            />
             <View className="flex-row gap-4">
               <View className="flex-1">
                 <FormField
@@ -258,10 +292,25 @@ export default function CreateChallenge() {
               </View>
             </View>
             <FormField
+              label="Daily focus minutes"
+              placeholder="25"
+              keyboardType="number-pad"
+              value={form.dailyFocusMinutes}
+              onChangeText={handleChange("dailyFocusMinutes")}
+            />
+            <FormField
               label="Tags"
               placeholder="Comma separated"
               value={form.tags}
               onChangeText={handleChange("tags")}
+            />
+            <FormField
+              label="Perks (comma or newline separated)"
+              placeholder="Private templates, Weekly office hours"
+              value={form.perks}
+              onChangeText={handleChange("perks")}
+              multiline
+              numberOfLines={3}
             />
             <FormField
               label="Description"
@@ -292,6 +341,13 @@ export default function CreateChallenge() {
               value={form.accent}
               onChange={handleChange("accent")}
               presets={["#2563eb", "#db2777", "#0ea5e9", "#65a30d"]}
+            />
+            <FormField
+              label="Hero image URL (optional)"
+              placeholder="https://..."
+              value={form.heroImageUrl}
+              onChangeText={handleChange("heroImageUrl")}
+              autoCapitalize="none"
             />
 
             <Button
