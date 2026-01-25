@@ -21,6 +21,7 @@ import { ProgressUpdate } from "@/types/progressTypes";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
+  ArrowLeft,
   CalendarDays,
   ChevronRight,
   Clock,
@@ -51,6 +52,14 @@ export default function ChallengeScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
   const router = useRouter();
   const challengeId = params.id ?? "";
+
+  const handleBack = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(tabs)");
+    }
+  }, [router]);
 
   const { challenge, loading, error } = useChallengeById(challengeId);
   const { checkMembership, membershipLoading, membershipError } = seeIfMember(
@@ -192,6 +201,7 @@ export default function ChallengeScreen() {
           challenge={challenge}
           isMember={isMember}
           membershipChecking={membershipLoading}
+          onBack={handleBack}
         />
 
         {isMember && !membershipLoading ? (
@@ -310,15 +320,23 @@ type ChallengeHeroProps = {
   challenge: ReturnType<typeof useChallengeById>["challenge"];
   isMember: boolean;
   membershipChecking: boolean;
+  onBack: () => void;
 };
 
 function ChallengeHero({
   challenge,
   isMember,
   membershipChecking,
+  onBack,
 }: ChallengeHeroProps) {
   return (
     <View className="bg-[#0f172a] px-5 pb-8 pt-6">
+      <Pressable
+        onPress={onBack}
+        className="mb-4 h-11 w-11 items-center justify-center rounded-full bg-white/10"
+      >
+        <Icon as={ArrowLeft} size={18} className="text-white" />
+      </Pressable>
       <Text className="text-xs font-semibold uppercase tracking-[0.4em] text-sky-300">
         Build spotlight
       </Text>

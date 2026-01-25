@@ -1,20 +1,23 @@
 import { Icon } from "@/components/ui/icon";
-import { useGlobalFeed } from "@/hooks/useProgressUpdates";
+import { useProgressUpdates } from "@/hooks/useProgressUpdates";
+import { useUserAdditionalInfo } from "@/hooks/useUserAdditionalInfo";
+import { db } from "@/lib/firebase";
 import { toggleLikeUpdate } from "@/lib/progressService";
 import { useAuth } from "@/providers/AuthProvider";
 import { ProgressUpdate } from "@/types/progressTypes";
+import { doc, getDoc } from "firebase/firestore";
 import { Heart, MessageCircle } from "lucide-react-native";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  FlatList,
-  Image,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
+    ActivityIndicator,
+    FlatList,
+    Image,
+    Pressable,
+    RefreshControl,
+    ScrollView,
+    Text,
+    TextInput,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -23,7 +26,65 @@ type FeedTab = (typeof feedTabs)[number];
 
 export default function FeedScreen() {
   const { user } = useAuth();
-  const { updates, loading, error, hasMore, loadMore } = useGlobalFeed(20);
+  const { data: profile, loading: profileLoading } = useUserAdditionalInfo(
+    user?.uid,
+  );
+  const [refreshToken, setRefreshToken] = useState(0);
+
+  const joinedChallengeIds = useMemo(
+    () => profile?.Challenges ?? [],
+    [profile?.Challenges],
+  );
+
+  const { challenges: joinedChallenges, loading: joinedChallengesLoading } =
+    useJoinedChallenges(joinedChallengeIds, refreshToken);
+
+  const sortedChallenges = useMemo(() => {
+    return [...joinedChallenges].sort(
+      (a, b) => getChallengeSortValue(b) - getChallengeSortValue(a),
+    );
+  }, [joinedChallenges]);
+
+  const latestChallengeId = sortedChallenges[0]?.id ?? "";
+
+  const {
+    updates: challengeUpdates,
+    loading: challengeUpdatesLoading,
+    error: challengeUpdatesError,
+  } = useProgressUpdates(latestChallengeId, 3);
+
+  const updates = useMemo(() => {
+    if (!latestChallengeId) return [];
+    return challengeUpdates.slice(0, 3);
+  }, [challengeUpdates, latestChallengeId]);
+
+  const latestThreeChallenges = useMemo(
+    () => sortedChallenges.slice(0, 3),
+    [sortedChallenges],
+  );
+
+  const aggregatedMemberIds = useMemo(() => {
+    const seen = new Set<string>();
+    const ids: string[] = [];
+    latestThreeChallenges.forEach((challenge) => {
+      challenge.members.forEach((memberId) => {
+        if (!memberId || seen.has(memberId)) return;
+        seen.add(memberId);
+        ids.push(memberId);
+      });
+    });
+    return ids;
+  }, [latestThreeChallenges]);
+
+  const { members: builderTiles, loading: builderTilesLoading } =
+    useMemberTiles(aggregatedMemberIds, 6, refreshToken);
+
+  const updatesLoading = latestChallengeId ? challengeUpdatesLoading : false;
+  const updateError = latestChallengeId ? challengeUpdatesError : null;
+  const builderSectionLoading =
+    builderTilesLoading || profileLoading || joinedChallengesLoading;
+  const noChallengeContext =
+    !profileLoading && !joinedChallengesLoading && !latestChallengeId;
 
   const [query, setQuery] = useState("");
   const [likedPosts, setLikedPosts] = useState<Record<string, boolean>>({});
@@ -31,29 +92,14 @@ export default function FeedScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   // Extract unique users from updates for the builder avatars
-  const builders = useMemo(() => {
-    const seen = new Set<string>();
-    return updates
-      .filter((update) => {
-        if (seen.has(update.userId)) return false;
-        seen.add(update.userId);
-        return true;
-      })
-      .slice(0, 6)
-      .map((update) => ({
-        id: update.userId,
-        name: update.userSnapshot.firstName ?? update.userSnapshot.username,
-        handle: `@${update.userSnapshot.username}`,
-        badge: update.userSnapshot.badge,
-      }));
-  }, [updates]);
+  const builders = builderTiles;
 
   const filteredBuilders = useMemo(() => {
     if (!query.trim()) {
       return builders;
     }
     return builders.filter((builder) =>
-      builder.name.toLowerCase().includes(query.toLowerCase())
+      builder.name.toLowerCase().includes(query.toLowerCase()),
     );
   }, [query, builders]);
 
@@ -66,7 +112,7 @@ export default function FeedScreen() {
       (update) =>
         update.content.toLowerCase().includes(lowerQuery) ||
         update.userSnapshot.username.toLowerCase().includes(lowerQuery) ||
-        update.challengeSnapshot.title.toLowerCase().includes(lowerQuery)
+        update.challengeSnapshot.title.toLowerCase().includes(lowerQuery),
     );
   }, [query, updates]);
 
@@ -85,12 +131,12 @@ export default function FeedScreen() {
         console.error("Failed to toggle like:", err);
       }
     },
-    [user?.uid]
+    [user?.uid],
   );
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
-    // The hook will automatically refresh due to re-render
+    setRefreshToken((prev) => prev + 1);
     setTimeout(() => setRefreshing(false), 1000);
   }, []);
 
@@ -124,7 +170,14 @@ export default function FeedScreen() {
             />
           </View>
 
-          {builders.length > 0 ? (
+          {builderSectionLoading ? (
+            <View className="items-center py-6">
+              <ActivityIndicator size="small" color="#2563eb" />
+              <Text className="mt-2 text-sm text-[#475467]">
+                Gathering your crews...
+              </Text>
+            </View>
+          ) : builders.length > 0 ? (
             <FlatList
               data={filteredBuilders}
               keyExtractor={(item) => item.id}
@@ -142,7 +195,16 @@ export default function FeedScreen() {
                 </View>
               )}
             />
-          ) : null}
+          ) : (
+            <View className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4">
+              <Text className="text-sm font-semibold text-slate-600">
+                Join a challenge to surface fellow builders.
+              </Text>
+              <Text className="mt-1 text-xs text-slate-500">
+                We highlight members from your three most recent squads.
+              </Text>
+            </View>
+          )}
 
           <View className="flex-row gap-3 rounded-2xl bg-white/80 p-2">
             {feedTabs.map((tab) => {
@@ -167,54 +229,52 @@ export default function FeedScreen() {
             })}
           </View>
 
-          {loading && filteredUpdates.length === 0 ? (
-            <View className="items-center py-12">
-              <ActivityIndicator size="large" color="#2563eb" />
-              <Text className="mt-4 text-sm text-[#475467]">
-                Loading updates...
-              </Text>
-            </View>
-          ) : error ? (
-            <View className="items-center rounded-2xl bg-rose-50 p-6">
-              <Text className="text-sm font-semibold text-rose-600">
-                Failed to load updates
-              </Text>
-              <Text className="mt-1 text-xs text-rose-500">
-                {error.message}
-              </Text>
-            </View>
-          ) : filteredUpdates.length === 0 ? (
-            <View className="items-center rounded-2xl bg-slate-50 p-6">
-              <Text className="text-sm font-semibold text-slate-600">
-                No updates yet
-              </Text>
-              <Text className="mt-1 text-xs text-slate-500">
-                Be the first to share your progress!
-              </Text>
-            </View>
-          ) : (
-            <View className="gap-4">
-              {filteredUpdates.map((update) => (
+          <View className="gap-4">
+            {noChallengeContext ? (
+              <View className="items-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6">
+                <Text className="text-sm font-semibold text-slate-600">
+                  Join a challenge to see its latest drops.
+                </Text>
+                <Text className="mt-1 text-xs text-slate-500">
+                  We surface the top three updates from your freshest squad.
+                </Text>
+              </View>
+            ) : updatesLoading && filteredUpdates.length === 0 ? (
+              <View className="items-center py-12">
+                <ActivityIndicator size="large" color="#2563eb" />
+                <Text className="mt-4 text-sm text-[#475467]">
+                  Loading updates...
+                </Text>
+              </View>
+            ) : updateError ? (
+              <View className="items-center rounded-2xl bg-rose-50 p-6">
+                <Text className="text-sm font-semibold text-rose-600">
+                  Failed to load updates
+                </Text>
+                <Text className="mt-1 text-xs text-rose-500">
+                  {updateError.message}
+                </Text>
+              </View>
+            ) : filteredUpdates.length === 0 ? (
+              <View className="items-center rounded-2xl bg-slate-50 p-6">
+                <Text className="text-sm font-semibold text-slate-600">
+                  No updates yet
+                </Text>
+                <Text className="mt-1 text-xs text-slate-500">
+                  Be the first to share your progress!
+                </Text>
+              </View>
+            ) : (
+              filteredUpdates.map((update) => (
                 <FeedPostCard
                   key={update.id}
                   update={update}
                   isLiked={likedPosts[update.id] ?? false}
                   onToggleLike={() => handleToggleLike(update.id)}
                 />
-              ))}
-
-              {hasMore ? (
-                <Pressable
-                  onPress={loadMore}
-                  className="items-center rounded-2xl bg-slate-100 py-4"
-                >
-                  <Text className="text-sm font-semibold text-slate-600">
-                    Load more
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-          )}
+              ))
+            )}
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -322,4 +382,193 @@ function AvatarPlaceholder({ size, badge }: AvatarPlaceholderProps) {
       </Text>
     </View>
   );
+}
+
+type JoinedChallengeMeta = {
+  id: string;
+  title: string;
+  startDate?: string;
+  createdAt: Date | null;
+  members: string[];
+};
+
+function useJoinedChallenges(
+  challengeIds: string[],
+  refreshToken: number,
+): { challenges: JoinedChallengeMeta[]; loading: boolean } {
+  const [challenges, setChallenges] = useState<JoinedChallengeMeta[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!challengeIds.length) {
+      setChallenges([]);
+      setLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+    setLoading(true);
+
+    const load = async () => {
+      try {
+        const results = await Promise.all(
+          challengeIds.map(async (challengeId) => {
+            try {
+              const snap = await getDoc(doc(db, "Challenges", challengeId));
+              if (!snap.exists()) {
+                return null;
+              }
+              const data = snap.data() ?? {};
+              const rawCreated =
+                typeof data.createdAt?.toDate === "function"
+                  ? data.createdAt.toDate()
+                  : data.createdAt instanceof Date
+                    ? data.createdAt
+                    : typeof data.createdAt === "string"
+                      ? new Date(data.createdAt)
+                      : null;
+              const createdAt =
+                rawCreated && !Number.isNaN(rawCreated.getTime())
+                  ? rawCreated
+                  : null;
+              const members = Array.isArray(data.Members)
+                ? (data.Members as unknown[]).filter(
+                    (member): member is string =>
+                      typeof member === "string" && member.trim().length > 0,
+                  )
+                : [];
+              return {
+                id: snap.id,
+                title: data.title ?? "Untitled challenge",
+                startDate: data.startDate,
+                createdAt,
+                members,
+              } satisfies JoinedChallengeMeta;
+            } catch (err) {
+              console.error("Failed to fetch challenge", err);
+              return null;
+            }
+          }),
+        );
+        if (!isMounted) return;
+        setChallenges(results.filter(Boolean) as JoinedChallengeMeta[]);
+      } catch (err) {
+        if (!isMounted) return;
+        console.error("Failed to load joined challenges", err);
+        setChallenges([]);
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    load();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [challengeIds.join("|"), refreshToken]);
+
+  return { challenges, loading };
+}
+
+function getChallengeSortValue(challenge: JoinedChallengeMeta): number {
+  if (challenge.startDate) {
+    const parsed = new Date(challenge.startDate);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.getTime();
+    }
+  }
+  return challenge.createdAt?.getTime() ?? 0;
+}
+
+type MemberTile = {
+  id: string;
+  name: string;
+  handle: string;
+  badge?: string;
+};
+
+function useMemberTiles(
+  memberIds: string[],
+  limitCount: number,
+  refreshToken: number,
+): { members: MemberTile[]; loading: boolean } {
+  const [members, setMembers] = useState<MemberTile[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const uniqueIds = Array.from(new Set(memberIds)).slice(0, limitCount);
+    if (!uniqueIds.length) {
+      setMembers([]);
+      setLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+    setLoading(true);
+
+    const load = async () => {
+      try {
+        const results = await Promise.all(
+          uniqueIds.map(async (memberId) => {
+            try {
+              const snap = await getDoc(doc(db, "Users", memberId));
+              if (!snap.exists()) {
+                return null;
+              }
+              const data = snap.data() ?? {};
+              const username =
+                typeof data.username === "string" && data.username.length
+                  ? data.username
+                  : "builder";
+              const name =
+                [data.firstName, data.lastName]
+                  .filter(
+                    (part): part is string =>
+                      typeof part === "string" && part.length > 0,
+                  )
+                  .join(" ") || username;
+              const badge = Array.isArray(data.badges)
+                ? data.badges.find(
+                    (badge): badge is string =>
+                      typeof badge === "string" && badge.length > 0,
+                  )
+                : typeof data.badge === "string"
+                  ? data.badge
+                  : undefined;
+              return {
+                id: memberId,
+                name,
+                handle: `@${username}`,
+                badge,
+              } satisfies MemberTile;
+            } catch (err) {
+              console.error("Failed to fetch user profile", err);
+              return null;
+            }
+          }),
+        );
+        if (!isMounted) return;
+        setMembers(results.filter(Boolean) as MemberTile[]);
+      } catch (err) {
+        if (!isMounted) return;
+        console.error("Failed to load member tiles", err);
+        setMembers([]);
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    load();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [memberIds.join("|"), limitCount, refreshToken]);
+
+  return { members, loading };
 }
