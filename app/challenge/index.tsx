@@ -19,7 +19,7 @@ import { createProgressUpdate, toggleLikeUpdate } from "@/lib/progressService";
 import { useAuth } from "@/providers/AuthProvider";
 import { ProgressUpdate } from "@/types/progressTypes";
 import * as ImagePicker from "expo-image-picker";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   CalendarDays,
   ChevronRight,
@@ -49,6 +49,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 export default function ChallengeScreen() {
   const { user, initializing } = useAuth();
   const params = useLocalSearchParams<{ id?: string }>();
+  const router = useRouter();
   const challengeId = params.id ?? "";
 
   const { challenge, loading, error } = useChallengeById(challengeId);
@@ -75,6 +76,9 @@ export default function ChallengeScreen() {
           typeof memberId === "string" && memberId.trim().length > 0,
       ),
     [challenge?.Members],
+  );
+  const isCreator = Boolean(
+    user?.uid && challenge?.creatorId && user.uid === challenge.creatorId,
   );
 
   const handlePickImage = useCallback(async () => {
@@ -191,21 +195,29 @@ export default function ChallengeScreen() {
         />
 
         {isMember && !membershipLoading ? (
-          <>
-            <MemberComposer
-              postText={postText}
-              onChangePost={setPostText}
-              selectedImage={selectedImage}
-              onPickImage={handlePickImage}
-              onRemoveImage={handleRemoveImage}
-              onPostUpdate={handlePostUpdate}
-              isPosting={isPosting}
-            />
-            <ChallengeRosterCard
-              memberCount={memberIds.length}
-              onOpenRoster={() => setMembersDialogOpen(true)}
-            />
-          </>
+          <MemberComposer
+            postText={postText}
+            onChangePost={setPostText}
+            selectedImage={selectedImage}
+            onPickImage={handlePickImage}
+            onRemoveImage={handleRemoveImage}
+            onPostUpdate={handlePostUpdate}
+            isPosting={isPosting}
+          />
+        ) : null}
+
+        {(isMember || isCreator) && !membershipLoading ? (
+          <ChallengeRosterCard
+            memberCount={memberIds.length}
+            onOpenRoster={() => setMembersDialogOpen(true)}
+            canManage={isCreator}
+            onManageRitual={() =>
+              router.push({
+                pathname: "/challenge/manage-ritual",
+                params: { id: challengeId },
+              })
+            }
+          />
         ) : null}
 
         <View className="gap-5 px-5 pt-6">
@@ -634,11 +646,15 @@ function JoinCallToAction() {
 type ChallengeRosterCardProps = {
   memberCount: number;
   onOpenRoster: () => void;
+  canManage?: boolean;
+  onManageRitual?: () => void;
 };
 
 function ChallengeRosterCard({
   memberCount,
   onOpenRoster,
+  canManage = false,
+  onManageRitual,
 }: ChallengeRosterCardProps) {
   const memberLabel = memberCount === 1 ? "member" : "members";
   return (
@@ -661,18 +677,29 @@ function ChallengeRosterCard({
           </Text>
         </View>
       </View>
-      <Pressable
-        onPress={onOpenRoster}
-        className="mt-4 flex-row items-center justify-center rounded-2xl border border-white/20 bg-white/10 px-4 py-3"
-      >
-        <View className="flex-row items-center gap-2 justify-center">
+      <View className="mt-4 flex-col gap-3 sm:flex-row">
+        <Pressable
+          onPress={onOpenRoster}
+          className="flex-1 flex-row items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-3"
+        >
           <Icon as={Users} size={18} className="text-white" />
-          <Text className="text-sm font-semibold text-white text-center">
-            View Ritual
-          </Text>
-        </View>
-        <Icon as={ChevronRight} size={18} className="text-white" />
-      </Pressable>
+          <Text className="text-sm font-semibold text-white">View Ritual</Text>
+          <Icon as={ChevronRight} size={18} className="text-white" />
+        </Pressable>
+
+        {canManage && onManageRitual ? (
+          <Pressable
+            onPress={onManageRitual}
+            className="flex-1 flex-row items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white px-4 py-3"
+          >
+            <Icon as={Sparkles} size={18} className="text-[#0f172a]" />
+            <Text className="text-sm font-semibold text-[#0f172a]">
+              Manage Ritual
+            </Text>
+            <Icon as={ChevronRight} size={18} className="text-[#0f172a]" />
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -867,10 +894,12 @@ type UpdateCardProps = {
 };
 
 function UpdateCard({ update, isLiked, onToggleLike }: UpdateCardProps) {
-  const formattedDate = update.createdAt?.toDate
-    ? new Date(update.createdAt.toDate()).toLocaleDateString("en-US", {
+  const formattedDateTime = update.createdAt?.toDate
+    ? new Date(update.createdAt.toDate()).toLocaleString("en-US", {
         month: "short",
         day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
       })
     : "";
 
@@ -885,7 +914,7 @@ function UpdateCard({ update, isLiked, onToggleLike }: UpdateCardProps) {
             {update.userSnapshot.firstName ?? update.userSnapshot.username}
           </Text>
           <Text className="text-xs text-slate-500">
-            Day {update.dayNumber} · {formattedDate}
+            Day {update.dayNumber} · {formattedDateTime}
           </Text>
         </View>
         <View className="rounded-full bg-slate-200 px-2 py-0.5">
