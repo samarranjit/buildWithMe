@@ -17,6 +17,7 @@ type ChallengeResult = {
   startDate: string;
   durationDays: number;
   maxParticipants?: number;
+  creatorId?: string;
   Members?: string[];
   checkIns?: string[];
   createdAt?: Date;

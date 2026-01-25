@@ -37,31 +37,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const FALLBACK_RITUALS = [
-  {
-    title: "Ship one visible improvement",
-    description:
-      "Document a tangible change—UI tweak, refactor, or customer note.",
-    time: "10 min",
-  },
-  {
-    title: "Record a 60s update",
-    description: "Share context, blockers, and what help you need.",
-    time: "5 min",
-  },
-  {
-    title: "Post your scoreboard",
-    description: "Upload a metric so others can cheer you on.",
-    time: "3 min",
-  },
-];
-
-const FALLBACK_PERKS = [
-  "Private templates for async stand-ups",
-  "Weekly founder office hours",
-  "Showcase slot in the BuildWithMe feed",
-];
-
 export default function ChallengeScreen() {
   const { user, initializing } = useAuth();
   const params = useLocalSearchParams<{ id?: string }>();
@@ -169,11 +144,11 @@ export default function ChallengeScreen() {
         time: "Daily",
       }));
     }
-    return FALLBACK_RITUALS;
+    return [];
   }, [challenge?.ritualSteps]);
 
   const perks = useMemo(() => {
-    return challenge?.perks?.length ? challenge.perks : FALLBACK_PERKS;
+    return challenge?.perks?.length ? challenge.perks : [];
   }, [challenge?.perks]);
 
   if (isLoading) {
@@ -195,14 +170,19 @@ export default function ChallengeScreen() {
           challenge={challenge}
           isMember={isMember}
           membershipChecking={membershipLoading}
-          postText={postText}
-          onChangePost={setPostText}
-          selectedImage={selectedImage}
-          onPickImage={handlePickImage}
-          onRemoveImage={handleRemoveImage}
-          onPostUpdate={handlePostUpdate}
-          isPosting={isPosting}
         />
+
+        {isMember && !membershipLoading ? (
+          <MemberComposer
+            postText={postText}
+            onChangePost={setPostText}
+            selectedImage={selectedImage}
+            onPickImage={handlePickImage}
+            onRemoveImage={handleRemoveImage}
+            onPostUpdate={handlePostUpdate}
+            isPosting={isPosting}
+          />
+        ) : null}
 
         <View className="gap-5 px-5 pt-6">
           <StatsGrid
@@ -289,28 +269,13 @@ type ChallengeHeroProps = {
   challenge: ReturnType<typeof useChallengeById>["challenge"];
   isMember: boolean;
   membershipChecking: boolean;
-  postText: string;
-  onChangePost: (value: string) => void;
-  selectedImage: string | null;
-  onPickImage: () => void;
-  onRemoveImage: () => void;
-  onPostUpdate: () => void;
-  isPosting: boolean;
 };
 
 function ChallengeHero({
   challenge,
   isMember,
   membershipChecking,
-  postText,
-  onChangePost,
-  selectedImage,
-  onPickImage,
-  onRemoveImage,
-  onPostUpdate,
-  isPosting,
 }: ChallengeHeroProps) {
-  const canPost = postText.trim().length > 0 && !isPosting;
   return (
     <View className="bg-[#0f172a] px-5 pb-8 pt-6">
       <Text className="text-xs font-semibold uppercase tracking-[0.4em] text-sky-300">
@@ -357,71 +322,92 @@ function ChallengeHero({
           {challenge?.host ?? "BuildWithMe"}
         </Text>
       </View>
+    </View>
+  );
+}
 
-      {isMember && !membershipChecking ? (
-        <View className="mt-5 rounded-2xl bg-white/10 p-4">
-          <Text className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-400">
-            Share progress
-          </Text>
-          <TextInput
-            className="mt-3 min-h-[90px] rounded-2xl bg-white/10 px-4 py-3 text-base text-white"
-            placeholder="What did you build today?"
-            placeholderTextColor="rgba(255,255,255,0.5)"
-            multiline
-            textAlignVertical="top"
-            value={postText}
-            onChangeText={onChangePost}
-            editable={!isPosting}
+type MemberComposerProps = {
+  postText: string;
+  onChangePost: (value: string) => void;
+  selectedImage: string | null;
+  onPickImage: () => void;
+  onRemoveImage: () => void;
+  onPostUpdate: () => void;
+  isPosting: boolean;
+};
+
+function MemberComposer({
+  postText,
+  onChangePost,
+  selectedImage,
+  onPickImage,
+  onRemoveImage,
+  onPostUpdate,
+  isPosting,
+}: MemberComposerProps) {
+  const canPost = postText.trim().length > 0 && !isPosting;
+  return (
+    <View className="mx-5 mt-6 rounded-3xl border border-white/70 bg-white p-5 shadow-sm shadow-[#dbeafe]/60">
+      <Text className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+        Share progress
+      </Text>
+      <TextInput
+        className="mt-3 min-h-[90px] rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-900"
+        placeholder="What did you build today?"
+        placeholderTextColor="#94a3b8"
+        multiline
+        textAlignVertical="top"
+        value={postText}
+        onChangeText={onChangePost}
+        editable={!isPosting}
+      />
+
+      {selectedImage ? (
+        <View className="relative mt-3">
+          <Image
+            source={{ uri: selectedImage }}
+            className="h-40 w-full rounded-2xl"
+            resizeMode="cover"
           />
-
-          {selectedImage ? (
-            <View className="relative mt-3">
-              <Image
-                source={{ uri: selectedImage }}
-                className="h-40 w-full rounded-2xl"
-                resizeMode="cover"
-              />
-              <Pressable
-                onPress={onRemoveImage}
-                className="absolute right-2 top-2 rounded-full bg-black/60 p-1.5"
-              >
-                <Icon as={X} size={16} className="text-white" />
-              </Pressable>
-            </View>
-          ) : null}
-
-          <View className="mt-3 flex-row items-center justify-between">
-            <Pressable
-              onPress={onPickImage}
-              disabled={isPosting}
-              className="flex-row items-center gap-2 rounded-2xl border border-dashed border-white/40 px-4 py-2.5"
-            >
-              <Icon as={ImagePlus} size={18} className="text-white/70" />
-              <Text className="text-sm font-medium text-white/70">
-                {selectedImage ? "Change" : "Add image"}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={onPostUpdate}
-              disabled={!canPost}
-              className={`flex-row items-center gap-2 rounded-2xl px-5 py-2.5 ${
-                canPost ? "bg-[#2563eb]" : "bg-[#2563eb]/50"
-              }`}
-            >
-              {isPosting ? (
-                <ActivityIndicator size="small" color="#ffffff" />
-              ) : (
-                <>
-                  <Text className="text-sm font-semibold text-white">
-                    Post update
-                  </Text>
-                  <Icon as={SendHorizonal} size={16} className="text-white" />
-                </>
-              )}
-            </Pressable>
-          </View>
+          <Pressable
+            onPress={onRemoveImage}
+            className="absolute right-2 top-2 rounded-full bg-black/60 p-1.5"
+          >
+            <Icon as={X} size={16} className="text-white" />
+          </Pressable>
         </View>
       ) : null}
+
+      <View className="mt-3 flex-row items-center justify-between">
+        <Pressable
+          onPress={onPickImage}
+          disabled={isPosting}
+          className="flex-row items-center gap-2 rounded-2xl border border-dashed border-slate-300 px-4 py-2.5"
+        >
+          <Icon as={ImagePlus} size={18} className="text-slate-600" />
+          <Text className="text-sm font-medium text-slate-600">
+            {selectedImage ? "Change image" : "Add image"}
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={onPostUpdate}
+          disabled={!canPost}
+          className={`flex-row items-center gap-2 rounded-2xl px-5 py-2.5 ${
+            canPost ? "bg-[#2563eb]" : "bg-[#2563eb]/50"
+          }`}
+        >
+          {isPosting ? (
+            <ActivityIndicator size="small" color="#ffffff" />
+          ) : (
+            <>
+              <Text className="text-sm font-semibold text-white">
+                Post update
+              </Text>
+              <Icon as={SendHorizonal} size={16} className="text-white" />
+            </>
+          )}
+        </Pressable>
+      </View>
     </View>
   );
 }

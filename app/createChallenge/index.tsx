@@ -187,6 +187,7 @@ export default function CreateChallenge() {
         heroImageUrl: form.heroImageUrl.trim() || null,
         ritualSteps,
         host: hostHandle,
+        creatorId: user?.uid ?? null,
         participants: 1,
         Members: user?.uid ? [user.uid] : [],
         dailyFocusMinutes,

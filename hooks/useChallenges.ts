@@ -117,6 +117,7 @@ const normalizeChallengeResult = (
     accent: data.accent ?? "#2563eb",
     Members: data.Members ?? [],
     checkIns: data.checkIns ?? [],
+    creatorId: data.creatorId,
     createdAt:
       data.createdAt instanceof Timestamp
         ? data.createdAt.toDate()

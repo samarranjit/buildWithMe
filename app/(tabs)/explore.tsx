@@ -11,11 +11,13 @@ import {
   useChallenges,
   useJoinChallenge,
 } from "@/hooks/useChallenges";
+import { useUserAdditionalInfo } from "@/hooks/useUserAdditionalInfo";
 import { useAuth } from "@/providers/AuthProvider";
 import { ChallengeResult } from "@/types/exploreTypes";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -71,6 +73,7 @@ const challengeResults: ChallengeResult[] = [];
 
 export default function ExploreScreen() {
   const { user } = useAuth();
+  const { data: userAdditionalData } = useUserAdditionalInfo(user?.uid || "");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(categories[0].id);
   const [selectedSort, setSelectedSort] = useState(sortOptions[0].id);
@@ -125,11 +128,21 @@ export default function ExploreScreen() {
         challengeId,
         memberId: user?.uid, // or whatever your member id is
       });
-      console.log("Joined!");
+      Alert.alert(
+        "Joined challenge",
+        "You’re in! Check the challenge feed for daily prompts.",
+        [{ text: "Dismiss", style: "default" }],
+      );
     } catch (e) {
       console.log("Join failed", e);
+      Alert.alert(
+        "Join failed",
+        joinError ?? "We couldn’t add you right now. Try again shortly.",
+        [{ text: "Dismiss", style: "destructive" }],
+      );
     }
   }
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -295,23 +308,35 @@ export default function ExploreScreen() {
                     {/* <Button> */}
                     {/* Join */}
                     <Text
-                      className="bg-[#3b82f6] px-4 py-2 rounded text-white"
+                      className="bg-[#3b82f6] disabled:opacity-50 px-4 py-2 w-20 text-center rounded text-white"
                       onPress={() => handleJoin(challenge.id)}
+                      disabled={userAdditionalData?.Challenges?.includes(
+                        challenge.id,
+                      )}
                     >
-                      Join
+                      {!joining &&
+                      userAdditionalData?.Challenges?.includes(challenge.id)
+                        ? "Joined"
+                        : joining
+                          ? "..."
+                          : "Join"}
                     </Text>
-                    {/* </Button> */}
-                    {/* </Pressable> */}
                   </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
-                      <DialogTitle>Thank You!</DialogTitle>
+                      <DialogTitle>You are already Joined!</DialogTitle>
                       <DialogDescription>
-                        Thank you for joining the "{challenge.title}" challenge!
-                        We're excited to have you on board. Get ready to build
-                        something amazing together with fellow participants.
-                        Stay tuned for updates and don't hesitate to reach out
-                        if you have any questions.
+                        <Text className="block mb-4">
+                          You have already joined this ritual. You can go to the
+                          challenge from your profile or by clicking the ritual
+                          title and start posting your updates.
+                        </Text>
+                      </DialogDescription>
+                      <DialogDescription>
+                        <Text className="block mt-4 font-medium">
+                          Leave a ritual? Sorry, we do not allow leaving
+                          rituals. Learn More
+                        </Text>{" "}
                       </DialogDescription>
                     </DialogHeader>
                   </DialogContent>
