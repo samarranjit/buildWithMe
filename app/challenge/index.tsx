@@ -1,8 +1,16 @@
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { seeIfMember, useChallengeById } from "@/hooks/useChallenges";
 import { useProgressUpdates } from "@/hooks/useProgressUpdates";
+import { useUserAdditionalInfo } from "@/hooks/useUserAdditionalInfo";
 import {
   generateTempUpdateId,
   uploadProgressImage,
@@ -14,6 +22,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams } from "expo-router";
 import {
   CalendarDays,
+  ChevronRight,
   Clock,
   Flame,
   Heart,
@@ -53,11 +62,20 @@ export default function ChallengeScreen() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [isPosting, setIsPosting] = useState(false);
   const [likedPosts, setLikedPosts] = useState<Record<string, boolean>>({});
+  const [membersDialogOpen, setMembersDialogOpen] = useState(false);
 
   const isLoading = initializing || loading;
   const hasChallenge = Boolean(challenge);
   const showError = Boolean(error) || (!isLoading && !hasChallenge);
   const isMember = Boolean(checkMembership);
+  const memberIds = useMemo(
+    () =>
+      (challenge?.Members ?? []).filter(
+        (memberId): memberId is string =>
+          typeof memberId === "string" && memberId.trim().length > 0,
+      ),
+    [challenge?.Members],
+  );
 
   const handlePickImage = useCallback(async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -173,15 +191,21 @@ export default function ChallengeScreen() {
         />
 
         {isMember && !membershipLoading ? (
-          <MemberComposer
-            postText={postText}
-            onChangePost={setPostText}
-            selectedImage={selectedImage}
-            onPickImage={handlePickImage}
-            onRemoveImage={handleRemoveImage}
-            onPostUpdate={handlePostUpdate}
-            isPosting={isPosting}
-          />
+          <>
+            <MemberComposer
+              postText={postText}
+              onChangePost={setPostText}
+              selectedImage={selectedImage}
+              onPickImage={handlePickImage}
+              onRemoveImage={handleRemoveImage}
+              onPostUpdate={handlePostUpdate}
+              isPosting={isPosting}
+            />
+            <ChallengeRosterCard
+              memberCount={memberIds.length}
+              onOpenRoster={() => setMembersDialogOpen(true)}
+            />
+          </>
         ) : null}
 
         <View className="gap-5 px-5 pt-6">
@@ -227,6 +251,11 @@ export default function ChallengeScreen() {
           ) : null}
         </View>
       </ScrollView>
+      <ChallengeMembersDialog
+        open={membersDialogOpen}
+        onOpenChange={setMembersDialogOpen}
+        memberIds={memberIds}
+      />
     </SafeAreaView>
   );
 }
@@ -598,6 +627,186 @@ function JoinCallToAction() {
           Join this challenge
         </Text>
       </Button>
+    </View>
+  );
+}
+
+type ChallengeRosterCardProps = {
+  memberCount: number;
+  onOpenRoster: () => void;
+};
+
+function ChallengeRosterCard({
+  memberCount,
+  onOpenRoster,
+}: ChallengeRosterCardProps) {
+  const memberLabel = memberCount === 1 ? "member" : "members";
+  return (
+    <View className="mx-5 mt-4 rounded-3xl border border-white/10 bg-[#0f172a] p-5 shadow-lg shadow-[#0f172a]/40">
+      <View className="flex-row items-start justify-between">
+        <View className="flex-1 gap-1">
+          <Text className="text-xs font-semibold uppercase tracking-[0.4em] text-sky-300">
+            Member Access
+          </Text>
+          <Text className="text-2xl font-semibold text-white">
+            Ritual Information
+          </Text>
+          <Text className="text-sm text-slate-300">
+            See who is building alongside you and how they are doing.
+          </Text>
+        </View>
+        <View className="rounded-full bg-white/10 px-3 py-1">
+          <Text className="text-xs font-semibold text-white">
+            {memberCount} {memberLabel}
+          </Text>
+        </View>
+      </View>
+      <Pressable
+        onPress={onOpenRoster}
+        className="mt-4 flex-row items-center justify-center rounded-2xl border border-white/20 bg-white/10 px-4 py-3"
+      >
+        <View className="flex-row items-center gap-2 justify-center">
+          <Icon as={Users} size={18} className="text-white" />
+          <Text className="text-sm font-semibold text-white text-center">
+            View Ritual
+          </Text>
+        </View>
+        <Icon as={ChevronRight} size={18} className="text-white" />
+      </Pressable>
+    </View>
+  );
+}
+
+type ChallengeMembersDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  memberIds: string[];
+};
+
+function ChallengeMembersDialog({
+  open,
+  onOpenChange,
+  memberIds,
+}: ChallengeMembersDialogProps) {
+  const [expandedMemberId, setExpandedMemberId] = useState<string | null>(null);
+
+  const handleToggleMember = useCallback((memberId: string) => {
+    setExpandedMemberId((prev) => (prev === memberId ? null : memberId));
+  }, []);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="h-[520px] w-full max-w-[calc(100%-1rem)] rounded-3xl border border-slate-100 bg-white p-6 shadow-xl shadow-slate-900/5 sm:w-[560px] sm:max-w-[560px]">
+        <DialogHeader>
+          <DialogTitle>Challenge roster</DialogTitle>
+          <DialogDescription>
+            Tap a builder to peek at their current streak.
+          </DialogDescription>
+        </DialogHeader>
+
+        {memberIds.length === 0 ? (
+          <View className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-4">
+            <Text className="text-sm text-slate-600">
+              No members yet. Share the challenge link to invite builders.
+            </Text>
+          </View>
+        ) : (
+          <View className="mt-4 flex-1">
+            <ScrollView
+              className="flex-1"
+              contentContainerStyle={{ paddingBottom: 8 }}
+              showsVerticalScrollIndicator={false}
+            >
+              <View className="gap-3">
+                {memberIds.map((memberId) => (
+                  <MemberListItem
+                    key={memberId}
+                    memberId={memberId}
+                    isExpanded={expandedMemberId === memberId}
+                    onToggle={handleToggleMember}
+                  />
+                ))}
+              </View>
+            </ScrollView>
+          </View>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type MemberListItemProps = {
+  memberId: string;
+  isExpanded: boolean;
+  onToggle: (memberId: string) => void;
+};
+
+function MemberListItem({
+  memberId,
+  isExpanded,
+  onToggle,
+}: MemberListItemProps) {
+  const { data, loading } = useUserAdditionalInfo(memberId);
+
+  const resolvedName = loading
+    ? ""
+    : [data?.firstName, data?.lastName].filter(Boolean).join(" ") ||
+      data?.username ||
+      memberId;
+
+  const safeName = resolvedName.trim().length ? resolvedName : memberId;
+  const initialsSource = safeName.trim().length ? safeName : "Builder";
+  const initials =
+    initialsSource
+      .split(" ")
+      .filter(Boolean)
+      .map((segment) => segment[0]?.toUpperCase())
+      .join("")
+      .slice(0, 2) || "BU";
+
+  const subtitle = loading
+    ? "Loading participation..."
+    : (data?.tag ?? "Remote");
+
+  return (
+    <View className="rounded-2xl border border-slate-200 bg-slate-50/70">
+      <Pressable
+        onPress={() => onToggle(memberId)}
+        disabled={loading}
+        className={`flex-row items-center gap-3 px-4 py-4 ${
+          loading ? "opacity-70" : "active:bg-slate-100"
+        }`}
+      >
+        <View className="h-10 w-10 items-center justify-center rounded-full bg-[#eff4ff]">
+          <Text className="text-sm font-semibold text-slate-700">
+            {initials}
+          </Text>
+        </View>
+        <View className="flex-1">
+          <Text className="text-base font-semibold text-slate-900">
+            {loading ? "Fetching builder..." : safeName}
+          </Text>
+          <Text className="text-xs text-slate-500">{subtitle}</Text>
+        </View>
+        <Icon
+          as={ChevronRight}
+          size={16}
+          className={`text-slate-400 transition-transform ${
+            isExpanded ? "rotate-90" : ""
+          }`}
+        />
+      </Pressable>
+
+      {isExpanded ? (
+        <View className="border-t border-slate-100 bg-[#0f172a] px-4 py-4">
+          <Text className="text-xs font-semibold uppercase tracking-[0.4em] text-sky-300">
+            Current streak
+          </Text>
+          <Text className="mt-2 text-2xl font-semibold text-white">
+            {loading ? "--" : `${Math.max(0, data?.streak ?? 0)} days`}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }

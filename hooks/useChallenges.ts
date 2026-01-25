@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 
 type ChallengeFirestore = {
+  creatorId: string | undefined;
   title?: string;
   tagline?: string;
   description?: string;

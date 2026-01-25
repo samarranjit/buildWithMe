@@ -1,47 +1,13 @@
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
+import { useChallenges } from "@/hooks/useChallenges";
 import { useUserAdditionalInfo } from "@/hooks/useUserAdditionalInfo";
 import { useAuth } from "@/providers/AuthProvider";
+import { ChallengeResult } from "@/types/exploreTypes";
 import { router } from "expo-router";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-type Challenge = {
-  id: string;
-  title: string;
-  duration: string;
-  people: number;
-  color: string;
-  accent: string;
-};
-
-const myChallenges: Challenge[] = [
-  {
-    id: "code",
-    title: "100 Days of Code",
-    duration: "Day 32/100",
-    people: 2843,
-    color: "#e0f2ff",
-    accent: "#0ea5e9",
-  },
-  {
-    id: "movement",
-    title: "Morning Movement",
-    duration: "Day 14/30",
-    people: 1371,
-    color: "#ecfccb",
-    accent: "#65a30d",
-  },
-  {
-    id: "writing",
-    title: "30 Day Writing Sprint",
-    duration: "Day 7/30",
-    people: 812,
-    color: "#ffe4e6",
-    accent: "#db2777",
-  },
-];
 
 const dailyPrompt = {
   title: "Share today’s small win",
@@ -50,12 +16,23 @@ const dailyPrompt = {
   tag: "Consistency checks",
 };
 
-const heroStats = [
-  { id: "streak", label: "🔥 Active streak", value: "12 days" },
-  { id: "focus", label: "⚡ Focus score", value: "87%" },
-];
-
 export default function HomeScreen() {
+  const { user } = useAuth();
+  const { data: profile, loading: profileLoading } = useUserAdditionalInfo(
+    user?.uid || "",
+  );
+  const { challenges, loading: challengesLoading } = useChallenges();
+
+  const userChallengeIds = profile?.Challenges ?? [];
+  const enrolledChallenges = useMemo(() => {
+    if (!userChallengeIds.length) return [];
+    return challenges.filter((challenge) =>
+      userChallengeIds.includes(challenge.id),
+    );
+  }, [challenges, userChallengeIds]);
+
+  const myChallengesLoading = profileLoading || challengesLoading;
+
   return (
     <SafeAreaView className="flex-1 bg-[#f5f7fb]">
       <ScrollView
@@ -64,23 +41,40 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View className="gap-8 px-5 pt-12">
-          <HeroCard />
+          <HeroCard user={user} profile={profile} />
           <CallToActionRow />
           <SectionShell
             title="My challenges"
             actionLabel="See all"
             onActionPress={() => {}}
           >
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingRight: 20 }}
-              className="-ml-1 flex-row"
-            >
-              {myChallenges.map((item) => (
-                <ChallengeCard key={item.id} challenge={item} />
-              ))}
-            </ScrollView>
+            {myChallengesLoading ? (
+              <View className="rounded-3xl border border-dashed border-[#dbeafe] bg-white/60 p-5">
+                <Text className="text-sm text-[#475467]">
+                  Syncing your rituals...
+                </Text>
+              </View>
+            ) : enrolledChallenges.length === 0 ? (
+              <View className="rounded-3xl border border-dashed border-[#dbeafe] bg-white/60 p-5">
+                <Text className="text-base font-semibold text-[#0f172a]">
+                  No active challenges yet
+                </Text>
+                <Text className="text-sm text-[#475467]">
+                  Join a ritual to see it appear here.
+                </Text>
+              </View>
+            ) : (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingRight: 20 }}
+                className="-ml-1 flex-row"
+              >
+                {enrolledChallenges.map((challenge) => (
+                  <ChallengeCard key={challenge.id} challenge={challenge} />
+                ))}
+              </ScrollView>
+            )}
           </SectionShell>
 
           <SectionShell title="Today’s prompt" meta={dailyPrompt.tag}>
@@ -92,17 +86,13 @@ export default function HomeScreen() {
   );
 }
 
-function HeroCard() {
-  const { user } = useAuth();
-  const {
-    data: additionalUserInfo,
-    loading,
-    error,
-  } = useUserAdditionalInfo(user?.uid || "");
-  // console.log("User in HomeScreen:", user);
-  // if (!loading && !error) {
-  //   console.log("Additional User Info in HomeScreen:", additionalUserInfo);
-  // }
+type HeroCardProps = {
+  user: ReturnType<typeof useAuth>["user"];
+  profile: ReturnType<typeof useUserAdditionalInfo>["data"];
+};
+
+function HeroCard({ user, profile }: HeroCardProps) {
+  const firstName = profile?.firstName || user?.displayName?.split(" ")[0];
   return (
     <View className=" rounded-[28px] border border-[#e4e7ec] bg-white p-6 pt-1 shadow-[0px_12px_24px_rgba(24,34,48,0.08)]">
       <View className="space-y-3">
@@ -110,7 +100,7 @@ function HeroCard() {
           BuildWithMe
         </Text>
         <Text className="text-4xl font-bold text-[#0f172a]">
-          Welcome {user?.displayName?.split(" ")[0]}!
+          Welcome {firstName ?? "builder"}!
         </Text>
         <Text className="text-base leading-6 text-[#475467]">
           The world is cheering for you to win! Keep going to maintain the
@@ -122,12 +112,12 @@ function HeroCard() {
         <StatPill
           key={"streak"}
           label={"🔥 Active streak"}
-          value={additionalUserInfo?.streak?.toString() || "..."}
+          value={profile?.streak?.toString() || "0"}
         />
         <StatPill
           key={"focusScore"}
           label={"⚡ Focus score"}
-          value={additionalUserInfo?.focusScore?.toString() || "..."}
+          value={profile?.focusScore?.toString() || "0"}
         />
       </View>
     </View>
@@ -205,25 +195,35 @@ function SectionShell({
   );
 }
 
-function ChallengeCard({ challenge }: { challenge: Challenge }) {
+function ChallengeCard({ challenge }: { challenge: ChallengeResult }) {
+  const elapsedDays = challenge.durationDays
+    ? Math.max(0, challenge.durationDays - (challenge.daysRemaining ?? 0))
+    : null;
+  const durationLabel =
+    elapsedDays !== null
+      ? `Day ${elapsedDays}/${challenge.durationDays}`
+      : `${challenge.daysRemaining ?? 0} days left`;
   return (
-    <View
-      className="mr-3 w-[220px] rounded-3xl p-5"
-      style={{ backgroundColor: challenge.color }}
+    <Pressable
+      onPress={() =>
+        router.push({ pathname: "/challenge", params: { id: challenge.id } })
+      }
+      className="mr-3 w-[220px] rounded-3xl p-5 active:opacity-80"
+      style={{ backgroundColor: challenge.coverColor ?? "#eef2ff" }}
     >
       <Text
         className="text-xs font-semibold uppercase tracking-wide"
-        style={{ color: challenge.accent }}
+        style={{ color: challenge.accent ?? "#2563eb" }}
       >
-        {challenge.duration}
+        {durationLabel}
       </Text>
       <Text className="mt-2 text-xl font-bold text-[#0f172a]">
         {challenge.title}
       </Text>
       <Text className="mt-1 text-sm text-[#475467]">
-        {challenge.people.toLocaleString()} builders inside
+        {Number(challenge.participants || 0).toLocaleString()} builders inside
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
