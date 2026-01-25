@@ -35,3 +35,12 @@ yarn-error.*
 # App-specific
 expo-env.d.ts
 app-example
+
+
+#Claude folder and files
+
+.claude/
+.claudeignore
+.claudeconfig.json
+.claudehistory/
+CLAUDE.md
